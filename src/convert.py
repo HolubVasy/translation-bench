@@ -138,15 +138,19 @@ def _docx_is_list_item(paragraph):
 
 def docx_table_text(table):
     """Rows on separate lines, cells joined with the cell separator. A
-    merged cell is taken once per row. Empty rows are skipped."""
-    rows = []
+    cell merged across columns is taken once per row. A cell merged down
+    keeps its text in its first row and is empty in the rows below, so
+    every row keeps its columns and no text is repeated. Empty rows are
+    skipped."""
+    rows, above = [], set()
     for row in table.rows:
-        seen, cells = set(), []
+        in_row, cells = set(), []
         for cell in row.cells:
-            if id(cell._tc) in seen:
+            if cell._tc in in_row:
                 continue
-            seen.add(id(cell._tc))
-            cells.append(" ".join(cell.text.split()))
+            in_row.add(cell._tc)
+            cells.append("" if cell._tc in above else " ".join(cell.text.split()))
+        above |= in_row
         if any(cells):
             rows.append(TABLE_CELL_SEP.join(cells))
     return TABLE_ROW_SEP.join(rows)

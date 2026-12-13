@@ -366,3 +366,18 @@ def test_build_segments_ids_are_unchanged_for_old_kinds():
     assert [s["type"] for s in segs] == ["p", "h1", "h2", "image", "p", "image"]
     assert [s["text"] for s in segs if s["type"] == "image"] == ["[IMAGE_1]", "[IMAGE_2]"]
     assert items[3]["image_number"] == 1 and items[5]["image_number"] == 2
+
+
+def test_docx_cell_merged_down_is_not_repeated(tmp_path):
+    from docx import Document
+    from src.convert import docx_table_text
+    doc = Document()
+    table = doc.add_table(rows=3, cols=2)
+    table.cell(0, 0).merge(table.cell(2, 0)).text = "Group 7"
+    for row, text in enumerate(["1.5", "2.5", "3.5"]):
+        table.cell(row, 1).text = text
+    path = tmp_path / "merged.docx"
+    doc.save(str(path))
+    text = docx_table_text(Document(str(path)).tables[0])
+    assert text == "Group 7 | 1.5\n | 2.5\n | 3.5"
+    assert text.count("7") == 1
