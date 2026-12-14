@@ -1,0 +1,7 @@
+# What `alembic upgrade head` must leave in the public schema, not counting
+# alembic_version. tools/check_schema.py compares the live database with
+# these numbers in CI. A revision that adds or drops a table or a foreign
+# key changes this file in the same pull request, so the count is reviewed
+# together with the SQL that causes it.
+tables: 31
+foreign_keys: 45
