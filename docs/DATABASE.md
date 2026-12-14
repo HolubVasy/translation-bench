@@ -105,6 +105,10 @@ lives in one place above it and the layer does not care what that logic is:
 4. A row comes back as a plain dict, a missing row as None, many rows as a
    list of dicts.
 
+The connection is opened in one place, `src/db.py`, by the caller. There a
+dict is set to be written as jsonb, so a request and a response travel
+through the application as plain dicts.
+
 `tests/test_repo_rules.py` reads the source of the layer and fails when a
 function is anything but a docstring and one returned statement, so the
 rules hold without a reviewer noticing. `tests/db` runs every function

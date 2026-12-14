@@ -19,6 +19,10 @@ Each module covers one part of the schema:
     people      users and sign-in codes
     tools       vendors and tools
     documents   documents, cuts and segments
+    sessions    sessions, their tools and their criteria
+    prompts     the versions of every prompt
+    runs        runs and what each run returned per segment
+    judgments   findings and scores
 
 rows.py holds the three helpers every function ends in.
 """

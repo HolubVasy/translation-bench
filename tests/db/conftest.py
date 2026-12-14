@@ -12,7 +12,6 @@ import os
 
 import pytest
 
-from src.db_url import to_libpq_url
 
 
 @pytest.fixture
@@ -22,9 +21,9 @@ def conn():
         if os.environ.get("REQUIRE_DB"):
             pytest.fail("REQUIRE_DB is set and DATABASE_URL is not")
         pytest.skip("DATABASE_URL is not set")
-    import psycopg
+    from src.db import open_connection
 
-    connection = psycopg.connect(to_libpq_url(raw))
+    connection = open_connection(raw)
     try:
         yield connection
     finally:
