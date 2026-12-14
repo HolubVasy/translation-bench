@@ -307,3 +307,77 @@ def test_validate_judgment_marks_unknown_flag_type_and_severity_unspecified():
     assert validate_judgment(ok, CODES) == []
     assert [f["type"] for f in ok["flags"]] == ["unspecified", "unspecified"]
     assert [f["severity"] for f in ok["flags"]] == ["unspecified", "unspecified"]
+
+
+def _sample_docx(path):
+    from docx import Document
+    doc = Document()
+    doc.add_heading("Thermal stability", level=1)
+    doc.add_paragraph("The yield was 3.5 g/L.")
+    doc.add_paragraph("Heat to 400 C.", style="List Number")
+    doc.add_paragraph("Hold for 2 h.", style="List Bullet")
+    table = doc.add_table(rows=3, cols=2)
+    for row, cells in enumerate([("Sample", "Nickel, %"), ("A", "12.5"), ("", "")]):
+        for col, text in enumerate(cells):
+            table.cell(row, col).text = text
+    doc.add_paragraph("See the table above.")
+    doc.add_heading("Methods", level=1)
+    merged = doc.add_table(rows=1, cols=3)
+    merged.cell(0, 0).merge(merged.cell(0, 1)).text = "Wide"
+    merged.cell(0, 2).text = "Narrow"
+    doc.add_table(rows=1, cols=1)
+    doc.add_heading("References", level=1)
+    doc.add_paragraph("1. Smith J. Alloys. 2019.")
+    doc.save(str(path))
+
+
+def test_docx_keeps_tables_and_list_items_in_document_order(tmp_path):
+    from src.convert import convert_file
+    path = tmp_path / "1.docx"
+    _sample_docx(path)
+    segs = convert_file(path, 1)["segments"]
+    assert [(s["id"], s["type"]) for s in segs] == [
+        ("S1-h", "h1"), ("S1-p1", "p"), ("S1-li1", "li"), ("S1-li2", "li"),
+        ("S1-tbl1", "table"), ("S1-p2", "p"), ("S2-h", "h1"), ("S2-tbl1", "table"),
+    ]
+    by_id = {s["id"]: s["text"] for s in segs}
+    assert by_id["S1-tbl1"] == "Sample | Nickel, %\nA | 12.5"
+    assert by_id["S2-tbl1"] == "Wide | Narrow"
+    assert by_id["S1-li1"] == "Heat to 400 C."
+
+
+def test_docx_stop_heading_follows_the_setting(tmp_path):
+    from src.convert import convert_file
+    path = tmp_path / "1.docx"
+    _sample_docx(path)
+    segs = convert_file(path, 1, {"stop_at": ["methods"]})["segments"]
+    assert segs[-1]["id"] == "S1-p2"
+    kept = convert_file(path, 1, {"stop_at": []})["segments"]
+    assert kept[-1]["text"] == "1. Smith J. Alloys. 2019."
+
+
+def test_build_segments_ids_are_unchanged_for_old_kinds():
+    from src.convert import build_segments
+    items = [{"kind": "para", "text": "a"}, {"kind": "heading", "level": 1, "text": "H"},
+             {"kind": "heading", "level": 2, "text": "h"}, {"kind": "image"},
+             {"kind": "para", "text": "b"}, {"kind": "image"}]
+    segs = build_segments(items)
+    assert [s["id"] for s in segs] == ["S1-p1", "S2-h", "S2-h2", "S2-img1", "S2-p1", "S2-img2"]
+    assert [s["type"] for s in segs] == ["p", "h1", "h2", "image", "p", "image"]
+    assert [s["text"] for s in segs if s["type"] == "image"] == ["[IMAGE_1]", "[IMAGE_2]"]
+    assert items[3]["image_number"] == 1 and items[5]["image_number"] == 2
+
+
+def test_docx_cell_merged_down_is_not_repeated(tmp_path):
+    from docx import Document
+    from src.convert import docx_table_text
+    doc = Document()
+    table = doc.add_table(rows=3, cols=2)
+    table.cell(0, 0).merge(table.cell(2, 0)).text = "Group 7"
+    for row, text in enumerate(["1.5", "2.5", "3.5"]):
+        table.cell(row, 1).text = text
+    path = tmp_path / "merged.docx"
+    doc.save(str(path))
+    text = docx_table_text(Document(str(path)).tables[0])
+    assert text == "Group 7 | 1.5\n | 2.5\n | 3.5"
+    assert text.count("7") == 1

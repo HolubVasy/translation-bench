@@ -2,7 +2,10 @@
 
 Segment ids are structural addresses: S2-p3 means section 2, paragraph 3.
 Headings are S2-h (or S2-h2 for a second heading inside the section),
-images are S2-img1. A new section starts at every level-1 heading.
+images are S2-img1, list items S2-li1, tables S2-tbl1. A new section
+starts at every level-1 heading.
+A table is one segment of type "table": rows on separate lines, cells
+joined with " | ". Nothing in the body is dropped without a segment.
 Images become [IMAGE_n] placeholders. For PDF input the image regions are
 also saved to data/source/images/a{n}/IMAGE_{n}.png so the winning
 translation can be assembled back into a document (src.assemble).
@@ -18,6 +21,10 @@ PDF has no styles, so structure is recovered from layout:
   prose (axis labels, legends, formula fragments, number grids);
 - the article ends at a back-matter heading (References by default);
 - lines are joined with spaces, words hyphenated across lines are glued.
+DOCX has styles, so structure is read, not guessed: headings, list items
+and tables come in document order, and the article ends at the same
+back-matter heading. Not read yet: footnotes, text boxes, tables nested
+inside a cell, images inside a table.
 Settings live under `convert` in config.yaml. Review data/source/a{n}.json
 once before a paid run.
 
@@ -49,47 +56,54 @@ FURNITURE_MAX_CHARS = 150
 MIN_PARAGRAPH_WORDS = 3
 MIN_LETTER_RATIO = 0.55
 DEFAULT_STOP_AT = ("references", "bibliography", "literature cited")
+TABLE_ROW_SEP = "\n"
+TABLE_CELL_SEP = " | "
+LIST_STYLE_RE = re.compile(r"list\s+(bullet|number|continue)")
 
 
 # ---------------------------------------------------------------- segments
 
 
+def _segment_id(kind, section, counts):
+    """Structural address of one piece. counts holds the per-section
+    counters and is advanced here."""
+    counts[kind] = counts.get(kind, 0) + 1
+    n = counts[kind]
+    if kind == "heading":
+        return "S%d-h" % section if n == 1 else "S%d-h%d" % (section, n)
+    return "S%d-%s%d" % (section, SEGMENT_CODES[kind][0], n)
+
+
+# kind -> (id code, segment type); a heading gets its type from its level.
+SEGMENT_CODES = {
+    "para": ("p", "p"),
+    "list_item": ("li", "li"),
+    "table": ("tbl", "table"),
+    "image": ("img", "image"),
+}
+
+
 def build_segments(items):
-    """items: dicts with kind in (heading, para, image), level for headings.
-    Returns the flat segment list with structural ids."""
+    """items: dicts with kind in (heading, para, list_item, table, image),
+    level for headings. Returns the flat segment list with structural ids."""
     segments = []
-    section = 0
-    p_count = h_count = img_in_section = img_total = 0
+    section = img_total = 0
+    counts = {}
     for item in items:
         kind = item["kind"]
         level = item.get("level", 0)
         if (kind == "heading" and level == 1) or section == 0:
             section += 1
-            p_count = h_count = img_in_section = 0
+            counts = {}
+        seg_id = _segment_id(kind, section, counts)
         if kind == "image":
             img_total += 1
-            img_in_section += 1
-            segments.append(
-                {
-                    "id": "S%d-img%d" % (section, img_in_section),
-                    "section": section,
-                    "type": "image",
-                    "text": "[IMAGE_%d]" % img_total,
-                }
-            )
             item["image_number"] = img_total
-        elif kind == "heading":
-            h_count += 1
-            seg_id = "S%d-h" % section if h_count == 1 else "S%d-h%d" % (section, h_count)
-            segments.append(
-                {"id": seg_id, "section": section, "type": "h%d" % level, "text": item["text"]}
-            )
+            text = "[IMAGE_%d]" % img_total
         else:
-            p_count += 1
-            segments.append(
-                {"id": "S%d-p%d" % (section, p_count), "section": section,
-                 "type": "p", "text": item["text"]}
-            )
+            text = item["text"]
+        seg_type = "h%d" % level if kind == "heading" else SEGMENT_CODES[kind][1]
+        segments.append({"id": seg_id, "section": section, "type": seg_type, "text": text})
     return segments
 
 
@@ -114,24 +128,66 @@ def _docx_heading_level(paragraph):
     return 0
 
 
-def docx_items(path):
-    from docx import Document
+def _docx_is_list_item(paragraph):
+    """A list item carries numbering on the paragraph or in a list style."""
+    p_pr = paragraph._p.pPr
+    if p_pr is not None and p_pr.numPr is not None:
+        return True
+    return bool(LIST_STYLE_RE.match((paragraph.style.name or "").lower()))
 
-    items = []
-    for paragraph in Document(str(path)).paragraphs:
-        text = paragraph.text.strip()
-        has_image = _para_has_image(paragraph)
-        if not text and not has_image:
-            continue
-        level = _docx_heading_level(paragraph)
-        if has_image:
-            items.append({"kind": "image"})
-            if not text:
+
+def docx_table_text(table):
+    """Rows on separate lines, cells joined with the cell separator. A
+    cell merged across columns is taken once per row. A cell merged down
+    keeps its text in its first row and is empty in the rows below, so
+    every row keeps its columns and no text is repeated. Empty rows are
+    skipped."""
+    rows, above = [], set()
+    for row in table.rows:
+        in_row, cells = set(), []
+        for cell in row.cells:
+            if cell._tc in in_row:
                 continue
-        if level > 0:
-            items.append({"kind": "heading", "level": level, "text": text})
-        else:
-            items.append({"kind": "para", "text": text})
+            in_row.add(cell._tc)
+            cells.append("" if cell._tc in above else " ".join(cell.text.split()))
+        above |= in_row
+        if any(cells):
+            rows.append(TABLE_CELL_SEP.join(cells))
+    return TABLE_ROW_SEP.join(rows)
+
+
+def _docx_paragraph_items(paragraph):
+    text = paragraph.text.strip()
+    items = [{"kind": "image"}] if _para_has_image(paragraph) else []
+    if not text:
+        return items
+    level = _docx_heading_level(paragraph)
+    if level > 0:
+        items.append({"kind": "heading", "level": level, "text": text})
+    elif _docx_is_list_item(paragraph):
+        items.append({"kind": "list_item", "text": text})
+    else:
+        items.append({"kind": "para", "text": text})
+    return items
+
+
+def docx_items(path, settings=None):
+    """Body paragraphs and tables in document order, up to the back-matter
+    heading."""
+    from docx import Document
+    from docx.table import Table
+
+    stop_at = {s.lower() for s in (settings or {}).get("stop_at", DEFAULT_STOP_AT)}
+    items = []
+    for block in Document(str(path)).iter_inner_content():
+        if isinstance(block, Table):
+            text = docx_table_text(block)
+            if text:
+                items.append({"kind": "table", "text": text})
+            continue
+        if is_stop_heading(block.text.strip(), stop_at):
+            break
+        items.extend(_docx_paragraph_items(block))
     return items
 
 
@@ -330,7 +386,7 @@ def convert_file(path, article_id, settings=None):
         segments = build_segments(items)
         save_pdf_images(doc, image_blocks, img_dir)
     elif suffix == ".docx":
-        segments = build_segments(docx_items(path))
+        segments = build_segments(docx_items(path, settings))
     else:
         raise ValueError("unsupported input %s (use .pdf or .docx)" % path.name)
     return {"article": str(article_id), "segments": segments}
