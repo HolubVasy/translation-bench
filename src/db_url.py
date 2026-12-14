@@ -37,6 +37,21 @@ def to_sqlalchemy_url(raw):
         + _masked(url))
 
 
+def to_libpq_url(raw):
+    """Return raw as psycopg itself reads it, with no driver in the scheme.
+
+    SQLAlchemy wants postgresql+psycopg://, psycopg wants postgresql://.
+    Both are built from the one DATABASE_URL, so the value is written once.
+    """
+    url = to_sqlalchemy_url(raw)
+    scheme, rest = url.split("://", 1)
+    if scheme != DRIVER:
+        raise DatabaseUrlError(
+            "DATABASE_URL names a driver psycopg cannot use: "
+            + _masked(url))
+    return "postgresql://" + rest
+
+
 SCHEME_CHARS = "+-."
 
 
