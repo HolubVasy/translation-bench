@@ -90,6 +90,26 @@ and reports that as a skip, which reads exactly like a clean review. The
 step looks for a `REVIEW <short sha>` comment on the commit and fails when
 there is none, so a review that did not happen can no longer pass for one.
 
+## The repository layer
+
+`src/repo` is the only code that sends SQL to the database. Everything else
+calls its functions and never writes a query of its own.
+
+The layer is kept dumb on purpose, so that the logic of the application
+lives in one place above it and the layer does not care what that logic is:
+
+1. One function is one SQL statement.
+2. The connection is the first parameter. A function never opens, commits,
+   rolls back or closes it. The caller owns the transaction.
+3. No decisions: no branch, no loop, no retry, no value filled in.
+4. A row comes back as a plain dict, a missing row as None, many rows as a
+   list of dicts.
+
+`tests/test_repo_rules.py` reads the source of the layer and fails when a
+function is anything but a docstring and one returned statement, so the
+rules hold without a reviewer noticing. `tests/db` runs every function
+against a real PostgreSQL in the `migrations` job.
+
 ## Connecting from your own machine
 
 The port is closed to the outside on purpose, so open a tunnel instead:
