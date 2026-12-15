@@ -39,6 +39,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+# The version of the cut this code makes. Raise it when the same file would
+# be cut differently, so that cuts made before and after the change stay
+# told apart in the database (src/intake.py stores it with every cut).
+# 2: docx keeps tables and list items, December 2026.
+VERSION = "2"
+
 SRC_DIR = Path("data/source")
 IMG_ROOT = SRC_DIR / "images"
 
