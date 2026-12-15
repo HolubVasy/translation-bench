@@ -114,6 +114,28 @@ function is anything but a docstring and one returned statement, so the
 rules hold without a reviewer noticing. `tests/db` runs every function
 against a real PostgreSQL in the `migrations` job.
 
+## Above the layer: taking a document in
+
+`src/intake.py` is the first business logic above the layer. It stores an
+uploaded file and cuts it into segments, and it holds every decision the
+layer is not allowed to hold:
+
+1. Which files are accepted. `UPLOAD_FORMATS` has one entry per format,
+   docx is the first. A refused file comes back as a list of problems and
+   nothing is written.
+2. Which version a cut gets: the latest cut of the document plus one. The
+   older cuts and their segments are never touched.
+3. Which cut a new session works on: the latest one, or the one that is
+   named (`choose_cut`). A cut of another document is refused.
+4. Which tool made the cut. The converter is a row in `tools`, found or
+   added by its `VERSION` from `src/convert.py`. Raise that number when the
+   same file would be cut differently, and cuts made before and after the
+   change stay told apart.
+
+It commits nothing. The caller opens the connection and decides when the
+document and its cut become permanent, so the two are stored together or
+not at all.
+
 ## Connecting from your own machine
 
 The port is closed to the outside on purpose, so open a tunnel instead:
