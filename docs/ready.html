@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ready to pay: check my own text</title>
+<style>
+:root {
+  --bg: #f7f8fa; --card: #ffffff; --text: #1d2330; --muted: #5f6b7a; --line: #dfe3ea;
+  --accent: #1d68e7; --soft: #eef3fd;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #11151c; --card: #1a2029; --text: #e6e9ef; --muted: #9aa5b4; --line: #2c3440;
+          --accent: #6ea2ff; --soft: #1f2a3d; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+       font: 16px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 10px; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+        padding: 16px; margin-bottom: 16px; }
+.card p { margin: 0 0 8px; }
+.card ol { margin: 0; padding-left: 20px; }
+.card li { margin-bottom: 6px; }
+.btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none;
+       padding: 10px 18px; border-radius: 999px; font-weight: 600; margin-top: 6px; }
+.fine { color: var(--muted); font-size: .88rem; }
+a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>You are ready to pay. We are not ready to charge yet.</h1>
+  <p class="sub">The paid check of your own text is being built. Nothing was charged and no card was asked for.</p>
+
+  <section class="card">
+    <h2>What you get for clicking first</h2>
+    <p>One check of your own text, free, done by hand while the service is being built.</p>
+    <p>You get a short report: which translator handled your text best, where the risky places are, and what each option costs. The method is the one behind the main page.</p>
+  </section>
+
+  <section class="card">
+    <h2>How</h2>
+    <ol>
+      <li>Send one text or one file, English to Russian, up to about 8000 characters.</li>
+      <li>The check is run on it: several translators, judges who do not know whose translation they read.</li>
+      <li>The report comes back to you by email.</li>
+    </ol>
+    <a class="btn" id="contact" href="CONTACT_URL_PENDING">Send my text</a>
+  </section>
+
+  <p class="fine">Your text is used for your report only and is not published. English to Russian is the only pair measured so far; other pairs are not benchmarked.</p>
+  <p class="fine"><a href="./">Back to the results</a></p>
+</main>
+</body>
+</html>

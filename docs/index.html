@@ -82,6 +82,10 @@ input[type=number] { width: 110px; padding: 4px 6px; border: 1px solid var(--lin
                      background: var(--card); color: var(--text); }
 footer { color: var(--muted); font-size: .85rem; margin-top: 24px; }
 a { color: var(--accent); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--soft); }
+.cta b { display: block; }
+.cta span { color: var(--muted); font-size: .92rem; }
+.cta-btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -93,6 +97,11 @@ a { color: var(--accent); }
     <li><svg viewBox="0 0 24 24"><path d="M12 4v16M6 20h12M5 8h14M5 8l-2 6h4zM19 8l-2 6h4z"/></svg>Three judges who do not know whose translation they read.</li>
     <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5"/></svg>Pick the service level, see who holds it and what it costs.</li>
   </ul>
+
+  <div class="card cta">
+    <div><b>These are our texts. Want the same check on yours?</b><span>One document, the same method, a report on your own text.</span></div>
+    <a class="cta-btn" href="https://holubvasy.github.io/translation-bench/ready.html">Check my text, 15 USD</a>
+  </div>
 
   <div class="tabs">
     <button class="tab on" data-tab="constructor">Constructor</button>
