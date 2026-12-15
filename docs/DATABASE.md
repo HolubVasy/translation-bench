@@ -72,8 +72,13 @@ overwritten: something already points at what was there.
 
 The schema is the one thing no offline test can check: it is only real once
 PostgreSQL accepts it. So it is checked against a real server rather than
-asserted on paper. Apply every revision to an empty PostgreSQL 17, count 31
-tables and 45 foreign keys, downgrade to base, check nothing is left.
+asserted on paper. Apply every revision to an empty PostgreSQL 17, count the
+tables and the foreign keys, run the tests in `tests/db`, downgrade to base,
+check nothing is left.
+
+The expected counts are written in `migrations/schema_counts.yaml`, and
+`tools/check_schema.py` compares them with the live database. A revision
+that adds a table changes that file in the same pull request.
 
 That sequence is the `migrations` job in `.github/workflows/ci.yml`. It runs
 on every pull request against a `postgres:17-alpine` service, so a revision
