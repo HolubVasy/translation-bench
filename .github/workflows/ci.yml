@@ -28,7 +28,7 @@ jobs:
         id: ascii
         continue-on-error: true
         run: |
-          if grep -rnP "[^\x00-\x7F]" --include="*.py" --include="*.md" --include="*.yaml" --include="*.yml" --include="*.sh" . ; then
+          if grep -rnP "[^\x00-\x7F]" --include="*.py" --include="*.md" --include="*.yaml" --include="*.yml" --include="*.sh" --include="*.sql" . ; then
             echo "non-ASCII characters found"; exit 1
           fi
       - name: Unit tests
@@ -89,44 +89,21 @@ jobs:
         run: pip install -q -r requirements.txt
       - name: Upgrade to head
         run: alembic upgrade head
-      - name: Thirty-one tables and forty-five foreign keys
-        run: |
-          python - <<'PY'
-          import os
-          import sqlalchemy as sa
-          from src.db_url import to_sqlalchemy_url
-
-          engine = sa.create_engine(to_sqlalchemy_url(os.environ["DATABASE_URL"]))
-          with engine.connect() as c:
-              tables = c.execute(sa.text(
-                  "select count(*) from information_schema.tables"
-                  " where table_schema = 'public'"
-                  " and table_name <> 'alembic_version'")).scalar()
-              keys = c.execute(sa.text(
-                  "select count(*) from information_schema.table_constraints"
-                  " where constraint_schema = 'public'"
-                  " and constraint_type = 'FOREIGN KEY'")).scalar()
-          print("tables", tables, "foreign keys", keys)
-          assert tables == 31, f"expected 31 tables, got {tables}"
-          assert keys == 45, f"expected 45 foreign keys, got {keys}"
-          PY
+      # The expected numbers live in migrations/schema_counts.yaml, not here,
+      # so a revision changes them in a pull request that can be reviewed.
+      - name: Tables and foreign keys match migrations/schema_counts.yaml
+        run: python -m tools.check_schema head
+      # REQUIRE_DB turns a missing database into a failure. Without it these
+      # tests skip, and a skipped test that looks like a passed one checks
+      # nothing.
+      - name: Tests that need a real PostgreSQL
+        env:
+          REQUIRE_DB: "1"
+        run: python -m pytest tests/db
       - name: Downgrade to base leaves nothing behind
         run: |
           alembic downgrade base
-          python - <<'PY'
-          import os
-          import sqlalchemy as sa
-          from src.db_url import to_sqlalchemy_url
-
-          engine = sa.create_engine(to_sqlalchemy_url(os.environ["DATABASE_URL"]))
-          with engine.connect() as c:
-              left = c.execute(sa.text(
-                  "select count(*) from information_schema.tables"
-                  " where table_schema = 'public'"
-                  " and table_name <> 'alembic_version'")).scalar()
-          print("tables after downgrade", left)
-          assert left == 0, f"downgrade left {left} tables behind"
-          PY
+          python -m tools.check_schema base
 
   claude-review:
     needs: smoke
