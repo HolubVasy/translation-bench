@@ -3,5 +3,5 @@
 # these numbers in CI. A revision that adds or drops a table or a foreign
 # key changes this file in the same pull request, so the count is reviewed
 # together with the SQL that causes it.
-tables: 32
-foreign_keys: 46
+tables: 33
+foreign_keys: 47
