@@ -136,6 +136,23 @@ It commits nothing. The caller opens the connection and decides when the
 document and its cut become permanent, so the two are stored together or
 not at all.
 
+## The files of a session
+
+The pipeline still works on files: segments, translations, judgments, the
+report, the request log. Revision 0004 adds one table, `session_files`,
+that keeps each of them whole, byte for byte, beside the session that
+produced it. Nothing is parsed on the way in. Rows in `runs`, `findings`
+and `scores` are to be read out of these files later, by a script that can
+be run again, because the files stay.
+
+A file is named by its path inside the folder of the session, with forward
+slashes. A file that changed after it was stored is stored again as the
+next version and the older row stays, the rule a cut follows.
+
+What is there today is the table and its tests. No function of the layer
+writes to it yet and no step of the pipeline calls one, so the table is
+empty until that is built.
+
 ## Connecting from your own machine
 
 The port is closed to the outside on purpose, so open a tunnel instead:
